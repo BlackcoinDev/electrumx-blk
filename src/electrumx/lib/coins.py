@@ -50,7 +50,8 @@ import electrumx.server.block_processor as block_proc
 import electrumx.server.daemon as daemon
 from electrumx.server.session import (ElectrumX, DashElectrumX,
                                       SmartCashElectrumX, AuxPoWElectrumX,
-                                      NameIndexElectrumX, NameIndexAuxPoWElectrumX)
+                                      NameIndexElectrumX, NameIndexAuxPoWElectrumX,
+                                      BlackcoinElectrumX)
 
 
 @dataclass(slots=True)
@@ -509,7 +510,7 @@ class ScryptMixin:
             from hashlib import scrypt
             cls.HEADER_HASH = lambda x: scrypt(x, salt=x, n=1024, r=1, p=1, dklen=32)
 
-        version, = util.unpack_le_uint32_from(header)
+        version, = util.unpack_le_int32_from(header)
         if version > 6:
             return super().header_hash_rev(header)
         else:
@@ -1614,15 +1615,17 @@ class Blackcoin(ScryptMixin, Coin):
     P2SH_VERBYTES = (bytes.fromhex("55"),)
     GENESIS_HASH = ('000001faef25dec4fbcf906e6242621d'
                     'f2c183bf232f263d0ba5b101911e4563')
-    DESERIALIZER = lib_tx.DeserializerBlackcoin
-    DAEMON = daemon.FakeEstimateFeeDaemon
-    TX_COUNT = 10802426
-    TX_COUNT_HEIGHT = 3431329
+    DESERIALIZER = lib_tx.DeserializerBlackcoinSegWit
+    DAEMON = daemon.BlackcoinDaemon
+    SESSIONCLS = BlackcoinElectrumX
+    REQUIRED_DAEMON_INDEXES = ("txindex",)
+    MEMPOOL_HISTOGRAM_REFRESH_SECS = 120
+    TX_COUNT = 20149697
+    TX_COUNT_HEIGHT = 6132000
     TX_PER_BLOCK = 3
     RPC_PORT = 15715
     REORG_LIMIT = 500
-    ESTIMATE_FEE = 0.0001
-    RELAY_FEE = 0.0001
+    ESTIMATE_FEE = 0.001
     PEERS = [
         'electrum1.blackcoin.nl t10001 s10002',
         'electrum2.blackcoin.nl t20001 s20002',
@@ -1638,15 +1641,14 @@ class BlackcoinTestnet(Blackcoin):
     P2SH_VERBYTES = (bytes.fromhex("C4"),)
     GENESIS_HASH = ('0000724595fb3b9609d441cbfb957761'
                     '5c292abf07d996d3edabc48de843642d')
-    DESERIALIZER = lib_tx.DeserializerBlackcoin
-    DAEMON = daemon.FakeEstimateFeeDaemon
-    TX_COUNT = 1401229
-    TX_COUNT_HEIGHT = 698611
+    DESERIALIZER = lib_tx.DeserializerBlackcoinSegWit
+    DAEMON = daemon.BlackcoinDaemon
+    TX_COUNT = 6308973
+    TX_COUNT_HEIGHT = 3056000
     TX_PER_BLOCK = 2
     RPC_PORT = 25715
     REORG_LIMIT = 500
     ESTIMATE_FEE = 0.001
-    RELAY_FEE = 0.001
     PEERS = [
         'electrum1.blackcoin.nl t10011 s10012',
         'electrum2.blackcoin.nl t20011 s20012',

@@ -2810,3 +2810,10 @@ class NameIndexElectrumX(ElectrumX):
 
 class NameIndexAuxPoWElectrumX(NameIndexElectrumX, AuxPoWElectrumX):
     pass
+
+
+class BlackcoinElectrumX(ElectrumX):
+    # Blackcoin Core v28.x does not support Core v31's txospenderindex or
+    # 2-arg gettxspendingprevout required by Electrum protocol 1.7's
+    # blockchain.outpoint.* methods.
+    PROTOCOL_MAX = (1, 6)
