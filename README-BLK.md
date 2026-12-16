@@ -225,6 +225,105 @@ If switching between `leveldb` and `rocksdb` (or resyncing after a `blackmored` 
 
 ---
 
+## Zero-Downtime Migration (Pre-Sync Before Cutover)
+
+When migrating an active server (e.g. older `.venv` + LevelDB → `uv tool` + RocksDB), you can pre-sync the new databases in parallel on temporary localhost RPC-only ports (`8100` / `8101`) with `PEER_DISCOVERY=off` while your live servers keep running. Cutover downtime is only a few seconds.
+
+### 1. Check System Build Libraries
+
+```bash
+apt-cache policy librocksdb-dev build-essential pkg-config
+```
+
+Install any missing packages *(requires RocksDB `8.x–10.x`, e.g. Ubuntu 24.04 / Debian 13; otherwise use `leveldb`)*:
+
+```bash
+sudo apt update && sudo apt install -y librocksdb-dev build-essential pkg-config
+```
+
+### 2. Install `electrumx-blk-ng` & Create New DB Directories (as `blackcoin`)
+
+*(Does not touch the running `.venv` or live services.)*
+
+```bash
+uv python install 3.12
+git clone -b electrumx-blk https://github.com/CoinBlack/electrumx-blk.git /home/blackcoin/electrumx-blk-ng
+uv tool install --python 3.12 --python-preference only-managed --editable "/home/blackcoin/electrumx-blk-ng[rocksdb,uvloop,orjson]"
+mkdir -p /home/blackcoin/electrumx_db-ng/BLK /home/blackcoin/electrumx_db-ng/tBLK
+```
+
+### 3. Pre-Sync Testnet (~6 min, run inside `tmux` or `screen`)
+
+Sources your live `/etc/electrumx-tblk.conf` for `DAEMON_URL`, overriding only DB, engine, ports, and peer discovery so nothing collides with the live server:
+
+```bash
+bash -c '
+set -a
+source /etc/electrumx-tblk.conf
+DB_ENGINE=rocksdb
+DB_DIRECTORY=/home/blackcoin/electrumx_db-ng/tBLK/
+SERVICES=rpc://127.0.0.1:8101
+REPORT_SERVICES=
+PEER_DISCOVERY=off
+PEER_ANNOUNCE=
+set +a
+/home/blackcoin/.local/bin/electrumx_server
+'
+```
+
+- Wait for `caught up to height ...` and `header merkle cache populated`.
+- Press `Ctrl-C` once and wait for `ElectrumX server terminated normally` so RocksDB flushes and closes cleanly.
+
+### 4. Pre-Sync Mainnet (~25 min, one at a time to keep RAM/RPC calm)
+
+```bash
+bash -c '
+set -a
+source /etc/electrumx-blk.conf
+DB_ENGINE=rocksdb
+DB_DIRECTORY=/home/blackcoin/electrumx_db-ng/BLK/
+SERVICES=rpc://127.0.0.1:8100
+REPORT_SERVICES=
+PEER_DISCOVERY=off
+PEER_ANNOUNCE=
+set +a
+/home/blackcoin/.local/bin/electrumx_server
+'
+```
+
+- Wait for `caught up to height ...` and `header merkle cache populated`.
+- Press `Ctrl-C` once and wait for `ElectrumX server terminated normally`.
+
+### 5. Instant Cutover & Verification
+
+1. Update `/etc/electrumx-blk.conf` and `/etc/electrumx-tblk.conf`:
+   ```ini
+   DB_ENGINE=rocksdb
+   DB_DIRECTORY=/home/blackcoin/electrumx_db-ng/BLK/   # (or tBLK/)
+   ```
+2. Update `/etc/systemd/system/electrumx-blk.service` and `/etc/systemd/system/electrumx-tblk.service`:
+   ```ini
+   WorkingDirectory=/home/blackcoin/electrumx-blk-ng
+   ExecStart=/home/blackcoin/.local/bin/electrumx_server
+   #ExecStop=/home/blackcoin/.local/bin/electrumx_rpc -p 8000 stop
+   # MemoryDenyWriteExecute=true
+   ReadWritePaths=/home/blackcoin/electrumx_db-ng/
+   ```
+3. *(Optional)* If upgrading `blackmored` at the same time, stop and upgrade `blackmored` now, start it, and confirm `blackmore-cli getindexinfo` shows `"synced": true`.
+4. Reload systemd and switch over (catches up the last few blocks in ~1 second):
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl restart electrumx-tblk electrumx-blk
+   ```
+5. Verify both live instances:
+   ```bash
+   electrumx_rpc -p 8000 getinfo
+   electrumx_rpc -p 8001 getinfo
+   ```
+6. Once verified stable, you can remove the old `/home/blackcoin/electrumx-blk` and `/home/blackcoin/electrumx_db` directories.
+
+---
+
 ## Updating
 
 ### Normal Code Updates (Most Commits)
