@@ -5,11 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "e-x"
 authors = [
-    { name = "The Electrum developers" },
+    { name = "The Blackcoin developers" },
 ]
-description = "Server implementation for the Electrum protocol"
-keywords = ["asyncio", "bitcoin", "electrum", "electrum-server"]
-readme = "README.md"
+description = "Server implementation for the Electrum-BLK protocol"
+keywords = ["asyncio", "blackcoin", "electrum", "electrum-server"]
+readme = "README-BLK.md"
 license = "MIT"
 license-files = ["LICENCE"]
 requires-python = ">=3.12"
@@ -32,8 +32,8 @@ classifiers = [
 dynamic = ['version']
 
 [project.urls]
-Homepage = "https://github.com/spesmilo/electrumx"
-Repository = "https://github.com/spesmilo/electrumx"
+Homepage = "https://github.com/coinblack/electrumx-blk"
+Repository = "https://github.com/coinblack/electrumx-blk"
 
 [project.scripts]
 electrumx_server = "electrumx.cli.electrumx_server:main"
